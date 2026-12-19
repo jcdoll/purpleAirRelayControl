@@ -1,18 +1,19 @@
 # ESP32-S3 MicroPython Implementation
 
-Control HVAC ventilation based on PurpleAir air quality sensor data using ESP32-S3 Reverse TFT Feather with integrated display.
+Control HVAC ventilation from AirGradient and PurpleAir readings on an ESP32-S3 Reverse TFT Feather.
 
 ## Quick Start
 
-1. [Setup Guide](docs/setup.md) - Complete installation and setup instructions
-2. [Hardware Guide](docs/hardware.md) - Pin assignments and hardware details  
-3. [Development Guide](docs/development.md) - Development rules and workflow
+1. [Air quality sources](docs/setup.md#air-quality-sources) - Local sensors, station backup and recovery
+2. [Setup Guide](docs/setup.md) - Complete installation and setup instructions
+3. [Hardware Guide](docs/hardware.md) - Pin assignments and hardware details
+4. [Development Guide](docs/development.md) - Development rules and workflow
 
 ## Project Overview
 
 This MicroPython implementation provides automated air quality-based ventilation control featuring:
 
-- Real-time monitoring of indoor and outdoor air quality (PurpleAir sensors)
+- Independent indoor and outdoor monitoring with automatic outdoor station fallback
 - Automated ventilation control based on configurable AQI thresholds
 - Visual status display on built-in 1.14" TFT screen
 - LED status indicators using built-in NeoPixel
@@ -23,7 +24,7 @@ This MicroPython implementation provides automated air quality-based ventilation
 
 - ESP32-S3 Reverse TFT Feather (Adafruit #5691) with built-in display and buttons
 - Relay modules for ventilation control
-- PurpleAir sensors for indoor/outdoor air quality monitoring
+- AirGradient and/or PurpleAir monitors for indoor/outdoor air quality monitoring
 
 ## Platform: MicroPython
 
@@ -67,7 +68,8 @@ esp32/
 ├── config.py               # Hardware and system configuration
 ├── display_manager.py      # TFT display control
 ├── led_manager.py          # NeoPixel LED control
-├── purple_air.py           # Air quality sensor interface
++-- air_quality.py          # Source priority and polling schedules
++-- sensors.py              # AirGradient and PurpleAir HTTP readers
 ├── ventilation.py          # Ventilation control logic
 ├── wifi_manager.py         # WiFi connection management
 ├── google_logger.py        # Data logging to Google Sheets

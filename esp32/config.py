@@ -5,54 +5,44 @@
 try:
     import secrets as _secrets
 except ImportError:
+    print("Copy secrets_template.py to secrets.py and add your credentials")
     _secrets = None
 
-# Expose expected names whether or not secrets.py exists so that the rest of
-# the code can `import config` unconditionally.
-if _secrets is not None:
-    WIFI_SSID = getattr(_secrets, "WIFI_SSID", "")
-    WIFI_PASSWORD = getattr(_secrets, "WIFI_PASSWORD", "")
-    PURPLE_AIR_API_KEY = getattr(_secrets, "PURPLE_AIR_API_KEY", "")
-    OUTDOOR_SENSOR_IDS = getattr(_secrets, "OUTDOOR_SENSOR_IDS", [])
-    INDOOR_SENSOR_IDS = getattr(_secrets, "INDOOR_SENSOR_IDS", [])
-    LOCAL_SENSOR_IPS = getattr(_secrets, "LOCAL_SENSOR_IPS", [])
-    GOOGLE_FORMS_URL = getattr(_secrets, "GOOGLE_FORMS_URL", "")
-    GOOGLE_FORMS_ENABLED = getattr(_secrets, "GOOGLE_FORMS_ENABLED", False)
-    LOCAL_OUTDOOR_SENSOR_IPS = getattr(_secrets, "LOCAL_OUTDOOR_SENSOR_IPS", [])
-    LOCAL_INDOOR_SENSOR_IPS = getattr(_secrets, "LOCAL_INDOOR_SENSOR_IPS", [])
-    MQTT_BROKER = getattr(_secrets, "MQTT_BROKER", "")
-    MQTT_PORT = getattr(_secrets, "MQTT_PORT", 1883)
-    MQTT_USER = getattr(_secrets, "MQTT_USER", "")
-    MQTT_PASSWORD = getattr(_secrets, "MQTT_PASSWORD", "")
-else:
-    print("ERROR: secrets.py not found!")
-    print("Copy secrets_template.py to secrets.py and add your credentials")
-    WIFI_SSID = ""
-    WIFI_PASSWORD = ""
-    PURPLE_AIR_API_KEY = ""
-    OUTDOOR_SENSOR_IDS = []
-    INDOOR_SENSOR_IDS = []
-    LOCAL_SENSOR_IPS = []
-    GOOGLE_FORMS_URL = ""
-    GOOGLE_FORMS_ENABLED = False
-    LOCAL_OUTDOOR_SENSOR_IPS = []
-    LOCAL_INDOOR_SENSOR_IPS = []
-    MQTT_BROKER = ""
-    MQTT_PORT = 1883
-    MQTT_USER = ""
-    MQTT_PASSWORD = ""
+WIFI_SSID = getattr(_secrets, "WIFI_SSID", "")
+WIFI_PASSWORD = getattr(_secrets, "WIFI_PASSWORD", "")
+PURPLE_AIR_API_KEY = getattr(_secrets, "PURPLE_AIR_API_KEY", "")
+OUTDOOR_SENSOR_IDS = getattr(_secrets, "OUTDOOR_SENSOR_IDS", [])
+INDOOR_SENSOR_IDS = getattr(_secrets, "INDOOR_SENSOR_IDS", [])
+LOCAL_OUTDOOR_SENSOR_IPS = getattr(_secrets, "LOCAL_OUTDOOR_SENSOR_IPS", [])
+LOCAL_INDOOR_SENSOR_IPS = getattr(_secrets, "LOCAL_INDOOR_SENSOR_IPS", [])
+AIRGRADIENT_OUTDOOR_HOST = getattr(_secrets, "AIRGRADIENT_OUTDOOR_HOST", "")
+AIRGRADIENT_INDOOR_HOST = getattr(_secrets, "AIRGRADIENT_INDOOR_HOST", "")
+AIRGRADIENT_FALLBACK_IDS = getattr(_secrets, "AIRGRADIENT_FALLBACK_IDS", [])
+AIRGRADIENT_HOME_ID = getattr(_secrets, "AIRGRADIENT_HOME_ID", None)
+NEARBY_CENTER = getattr(_secrets, "NEARBY_CENTER", None)
+NEARBY_RADIUS_KM = getattr(_secrets, "NEARBY_RADIUS_KM", 10)
+GOOGLE_FORMS_URL = getattr(_secrets, "GOOGLE_FORMS_URL", "")
+GOOGLE_FORMS_ENABLED = getattr(_secrets, "GOOGLE_FORMS_ENABLED", False)
+MQTT_BROKER = getattr(_secrets, "MQTT_BROKER", "")
+MQTT_PORT = getattr(_secrets, "MQTT_PORT", 1883)
+MQTT_USER = getattr(_secrets, "MQTT_USER", "")
+MQTT_PASSWORD = getattr(_secrets, "MQTT_PASSWORD", "")
 
-# Non-secret configuration
-WIFI_TIMEOUT = 30  # seconds
-USE_LOCAL_SENSORS = True  # Try local network sensors first
+WIFI_TIMEOUT = 30
+USE_LOCAL_SENSORS = True
+LOCAL_POLL_INTERVAL = 60
+LOCAL_MAX_AGE = 3 * LOCAL_POLL_INTERVAL  # Maximum time with a frozen measurement counter
+LOCAL_TIMEOUT = 3
+API_TIMEOUT = 8
 
-# API Configuration (matching Arduino constants.h)
-API_POLL_INTERVAL = 1800  # 30 minutes in seconds (PURPLE_AIR_DELAY)
-LOCAL_POLL_INTERVAL = 60  # 1 minute in seconds (LOCAL_SENSOR_DELAY)
-API_BASE_URL = "https://api.purpleair.com/v1/sensors/"
-MAX_LOCAL_CONNECTION_ATTEMPTS = 3  # Retry attempts for local sensors
-LOCAL_RETRY_DELAY_MS = 500  # 500ms between retry attempts
-API_MAX_AGE = 3600  # Maximum age for API data in seconds
+# PurpleAir paid API and public AirGradient outdoor map, in seconds.
+API_BASE_URL = "https://api.purpleair.com/v1/sensors"
+API_POLL_INTERVAL = 1800
+API_MAX_AGE = 3600
+MAP_BASE_URL = "https://map-data.airgradient.com/map/api/v1"
+MAP_POLL_INTERVAL = 300
+MAP_MAX_AGE = 900
+MAP_MAX_BYTES = 16384
 
 # Ventilation Control
 AQI_ENABLE_THRESHOLD = 120  # Enable ventilation below this AQI
@@ -90,12 +80,10 @@ TFT_HEIGHT = 240  # Display height (landscape orientation)
 TFT_ROTATION = 1  # Landscape mode (matches original HARDWARE.md)
 
 # Google Forms Logging
-GOOGLE_FORMS_URL = ""  # Your Google Forms submission URL
-GOOGLE_FORMS_ENABLED = False
 LOG_INTERVAL = 900  # 15 minutes in seconds
 
 # System Configuration
 # Default watchdog = 16000, disabled (0) to avoid breaking serial transfer during dev
 WATCHDOG_TIMEOUT = 0
-DEBUG_MODE = True
+DEBUG_MODE = False
 MEMORY_DEBUG = False

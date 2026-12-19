@@ -48,12 +48,14 @@ class _MockSPI:
         pass
 
 
-# Build mock machine module
-machine_mock = types.ModuleType("machine")
-machine_mock.Pin = _MockPin
-machine_mock.SPI = _MockSPI
+def _module(name: str, **members: object) -> types.ModuleType:
+    """Make a hardware module with only the operations needed by host tests."""
+    module = types.ModuleType(name)
+    vars(module).update(members)
+    return module
 
-# Register immediately so imports during test-module import succeed
+
+machine_mock = _module("machine", Pin=_MockPin, SPI=_MockSPI)
 sys.modules["machine"] = machine_mock
 
 # ---------------------------------------------------------------------------
@@ -98,56 +100,10 @@ def _patch_machine_module(monkeypatch):
 
 if not hasattr(sys, "print_exception"):
 
-    def _print_exception(exc, file=None):  # type: ignore
+    def _print_exception(exc, file=None):
         _traceback.print_exception(type(exc), exc, exc.__traceback__, file=file or sys.stderr)
 
     sys.print_exception = _print_exception  # type: ignore
-
-
-# ---------------------------------------------------------------------------
-# requests / urequests stub to simulate HTTP responses
-# ---------------------------------------------------------------------------
-class _FakeResponse:
-    def __init__(self, status_code=200, json_data=None):
-        self.status_code = status_code
-        self._json_data = json_data or {}
-
-    def json(self):
-        return self._json_data
-
-    def close(self):
-        pass
-
-
-class _RequestsStub(types.ModuleType):
-    def __init__(self):
-        super().__init__("requests")
-        # store mapping of prefix -> response
-        self._responses = {}
-
-    def set_response(self, url_prefix: str, response: _FakeResponse):
-        """Register a response to any GET that starts with url_prefix."""
-        self._responses[url_prefix] = response
-
-    # alias for convenience
-    def set_json(self, url_prefix: str, json_dict, status_code: int = 200):
-        self.set_response(url_prefix, _FakeResponse(status_code, json_dict))
-
-    def get(self, url, *args, **kwargs):
-        for prefix, resp in self._responses.items():
-            if url.startswith(prefix):
-                return resp
-        return _FakeResponse(status_code=404)
-
-
-# Fixture installs stub and yields helper to set responses
-@pytest.fixture
-def requests_stub(monkeypatch):
-    stub = _RequestsStub()
-    # Make both 'requests' and 'urequests' point to the same stub
-    monkeypatch.setitem(sys.modules, "requests", stub)
-    monkeypatch.setitem(sys.modules, "urequests", stub)
-    yield stub
 
 
 # ---------------------------------------------------------------------------
@@ -159,29 +115,9 @@ def _fast_sleep(monkeypatch):
     yield
 
 
-# Ensure basic stub for urequests and mip modules BEFORE any esp32 imports
-if "urequests" not in sys.modules:
-    sys.modules["urequests"] = types.ModuleType("urequests")
-    sys.modules["urequests"].get = lambda *a, **k: _FakeResponse(status_code=404)
-
-if "mip" not in sys.modules:
-    mip_stub = types.ModuleType("mip")
-
-    def _install(pkg):
-        # no-op for tests
-        return None
-
-    mip_stub.install = _install  # type: ignore[attr-defined]
-    sys.modules["mip"] = mip_stub
-
-if "ujson" not in sys.modules:
-    ujson_stub = types.ModuleType("ujson")
-    ujson_stub.loads = _std_json.loads
-    ujson_stub.dumps = _std_json.dumps
-    ujson_stub.dumpsb = lambda obj: _std_json.dumps(obj).encode()
-    ujson_stub.load = _std_json.load
-    ujson_stub.dump = _std_json.dump
-    sys.modules["ujson"] = ujson_stub
+# No real HTTP traffic from host tests. Patch get/post at the network boundary.
+sys.modules["urequests"] = _module("urequests", get=None, post=None)
+sys.modules["ujson"] = _std_json
 
 
 # ---------------------------------------------------------------------------
@@ -220,11 +156,7 @@ class _MockWLAN:
         self._connected = False
 
 
-network_stub = types.ModuleType("network")
-network_stub.WLAN = _MockWLAN
-network_stub.STA_IF = _MockWLAN.STA_IF
-
-sys.modules["network"] = network_stub
+sys.modules["network"] = _module("network", WLAN=_MockWLAN, STA_IF=_MockWLAN.STA_IF)
 
 # ---------------------------------------------------------------------------
 # st7789py display driver stub and font stub
@@ -265,28 +197,15 @@ class _StubST7789:
         return _rgb565(r, g, b)
 
 
-st7789_stub = types.ModuleType("st7789py")
+st7789_stub = _module("st7789py", ST7789=_StubST7789)
 # expose constants and class
 for attr in dir(_StubST7789):
     if not attr.startswith("__"):
         setattr(st7789_stub, attr, getattr(_StubST7789, attr))
-st7789_stub.ST7789 = _StubST7789
 
 sys.modules["st7789py"] = st7789_stub
 
 # Font stub: lib.vga1_8x8.FONT (768 zeros)
-lib_stub = types.ModuleType("lib")
-font_mod = types.ModuleType("vga1_8x8")
-font_mod.FONT = [0] * (96 * 8)
-lib_stub.vga1_8x8 = font_mod  # type: ignore[attr-defined]
-sys.modules["lib"] = lib_stub
+font_mod = _module("vga1_8x8", FONT=[0] * (96 * 8))
+sys.modules["lib"] = _module("lib", vga1_8x8=font_mod)
 sys.modules["lib.vga1_8x8"] = font_mod
-
-# Ensure config has PURPLE_AIR_API_KEY for tests running without secrets.py
-try:
-    import config as _cfg
-
-    if not hasattr(_cfg, "PURPLE_AIR_API_KEY"):
-        _cfg.PURPLE_AIR_API_KEY = ""
-except ImportError:
-    pass

@@ -217,39 +217,47 @@ For specific pin assignments and hardware details, see [Hardware Documentation](
 
 Hardware test scripts use config.py constants - see [Hardware Documentation](hardware.md) for all pin details.
 
-## Step 8: Deploy Project Code
+## Step 8: Configure the controller
 
-### Using Deploy Script
-```bash
-# Clone project repository
-git clone <repository-url>
-cd purpleAirRelayControl/esp32
+Use your existing `esp32/secrets.py` when upgrading. For a new setup only, copy `esp32/secrets_template.py` to `esp32/secrets.py`. Set WiFi credentials and the sources below before deploying. Keep this file out of Git.
 
-# Configure secrets
-cp secrets_template.py secrets.py
-# Edit secrets.py with your WiFi credentials and API keys
+### Air quality sources
 
-# Deploy all files
-python deploy.py
+For an outdoor AirGradient Open Air and an indoor PurpleAir, edit your private `esp32/secrets.py` before deployment. Substitute your LAN addresses and select real public station IDs or a search center. The examples are placeholders.
+
+```python
+AIRGRADIENT_OUTDOOR_HOST = "192.0.2.10"
+LOCAL_OUTDOOR_SENSOR_IPS = []  # Remove the retired outdoor PurpleAir
+LOCAL_INDOOR_SENSOR_IPS = ["192.0.2.11"]
+AIRGRADIENT_HOME_ID = 1234  # Exclude your own public map station
+AIRGRADIENT_FALLBACK_IDS = [5678, 9012]
+NEARBY_CENTER = (37.77, -122.42)  # Optional approximate latitude, longitude
+NEARBY_RADIUS_KM = 10
 ```
 
-### Manual File Transfer
-See [Development Guidelines](development.md) for detailed file transfer commands.
+- Use a reserved LAN IP or a hostname the board can resolve. The [AirGradient local API](https://github.com/Open-Air-Foundation/firmware-one-openair/blob/master/docs/local-server.md) needs no token. Check `http://YOUR_HOST/measures/current` for `pm02Compensated` (preferred) or `pm02`. Leave cloud uploads and public sharing enabled for Paku. The controller works independently of those settings.
+- For indoor AirGradient use `AIRGRADIENT_INDOOR_HOST`. Existing PurpleAir IP lists and API settings still work. The project keeps its historical PM2.5 to AQI conversion and thresholds. Readings may differ from Paku because corrections, averaging and AQI scales vary.
+- For backup use the numeric `locationId` from the [public AirGradient Map](https://www.airgradient.com/map/) or its [outdoor API](https://www.airgradient.com/air-quality-api). This differs from the monitor serial number. Use independent outdoor stations and set `AIRGRADIENT_HOME_ID` if your own monitor is public. Leave the favorites list empty for discovery alone.
+- Setting `NEARBY_CENTER` sends a search box to the map service when needed. Leave it `None` to avoid location queries. Use a radius above 0 and up to 50 km. The closest fresh station inside that radius wins. Responses above 16 KiB are skipped to protect ESP32 memory. Use a smaller radius or specific IDs in dense areas.
+- For PurpleAir cloud backup configure `PURPLE_AIR_API_KEY` and `OUTDOOR_SENSOR_IDS` with working nearby outdoor sensors. Remove the dead sensor's ID. PurpleAir API requests cost points. AirGradient needs no PurpleAir key.
 
-## Step 9: Configuration
+Each zone uses its local AirGradient first, then the average of reachable local PurpleAir sensors. On failure the controller tries backups in the same cycle. Outdoors it tries AirGradient favorites in order, then nearby discovery, then configured PurpleAir API stations. Indoors only the configured indoor PurpleAir IDs can serve as cloud backup. Without a list or a center, there is no remote lookup.
 
-### Edit Configuration Files
-1. Copy `secrets_template.py` to `secrets.py`
-2. Edit `secrets.py` with your settings:
-   - WiFi SSID and password
-   - PurpleAir API key
-   - Google Forms logger URL (optional)
+Local sources are checked every minute and automatically take priority again on recovery. A frozen counter (AirGradient `boot` or PurpleAir `uptime`) expires after three minutes. Without a counter, a valid local response counts as current. Public backups require a synced clock. Map observations must be under 15 minutes old and refresh every five minutes. PurpleAir uses the 10-minute mean, a 30-minute poll interval and a one-hour age limit. Expired readings trigger a new check. A failed poll discards that source's previous value.
 
-### Test Configuration
-```bash
-# Run configuration test
-mpremote run test_config.py
-```
+If all outdoor sources fail, the controller reports `Unavailable` and holds the current relay state, including ON. Indoor data never drives the relay. Manual modes and the two-minute automatic switching delay still apply.
+
+### Optional Google Forms logging
+
+Check `GOOGLE_FORMS_ENABLED` and `GOOGLE_FORMS_URL` in `secrets.py` before upgrading. Older firmware accidentally ignored both settings. D2 toggles logging for the current session. The existing form field IDs and 15-minute interval are preserved, including after a failed post. A zero reading is logged as 0 and missing readings as N/A.
+
+## Step 9: Deploy Project Code
+
+From the `esp32` directory, run `python deploy.py` with the intended board connected. The manifest includes both `air_quality.py` and `sensors.py`. For manual file transfer see the [Development Guidelines](development.md).
+
+### Verify the readings
+
+Check the console or Home Assistant Outdoor Source and Last AQI Update. The [Home Assistant refresh button](home_assistant.md#force-an-aqi-refresh) rechecks the primary immediately. A successful local read should show `AirGradient local`. The automated host tests simulate outages without disconnecting the live monitor.
 
 ## Step 10: Run Project
 
@@ -300,4 +308,4 @@ After successful setup:
 1. Review [Development Guidelines](development.md)
 2. Check [Hardware Documentation](hardware.md)
 3. Explore the code in the main project files
-4. Consider contributing improvements or reporting issues 
+4. Consider contributing improvements or reporting issues

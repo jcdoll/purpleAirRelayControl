@@ -129,14 +129,17 @@ Entities that appear in Home Assistant after first boot:
 | `sensor.purpleair_relay_outdoor_aqi`         | sensor        | read       | latest outdoor AQI (device_class `aqi`, unit `AQI`)                                |
 | `sensor.purpleair_relay_indoor_aqi`          | sensor        | read       | latest indoor AQI                                                                  |
 | `sensor.purpleair_relay_reason`              | sensor        | read       | human-readable reason for the current state                                        |
-| `sensor.purpleair_relay_last_aqi_update`     | sensor        | read       | timestamp of the last successful PurpleAir poll (diagnostic)                       |
+| `sensor.purpleair_relay_outdoor_source`      | sensor        | read       | local provider, public map station ID, PurpleAir API, or Unavailable |
+| `sensor.purpleair_relay_last_aqi_update`     | sensor        | read       | latest valid outdoor observation time (diagnostic)                       |
 | `number.purpleair_relay_aqi_enable_threshold`| number        | read/write | AQI below which ventilation turns ON in PURPLEAIR mode (config; persisted)         |
 | `number.purpleair_relay_aqi_disable_threshold`| number       | read/write | AQI at/above which ventilation turns OFF in PURPLEAIR mode (config; persisted)     |
-| `button.purpleair_relay_refresh_aqi`         | button        | write      | Force an immediate PurpleAir poll                                                  |
+| `button.purpleair_relay_refresh_aqi`         | button        | write      | Refresh both zones immediately                                                  |
+
+The existing `PURPLEAIR` mode means automatic control for either provider. The TFT shows `AUTO`. MQTT topics, device ID and mode commands remain unchanged. Add Outdoor Source to your dashboard to see failover even if the AQI stays the same. Last AQI Update uses the station observation time for public data and the local poll time for LAN data. It can move backward when a backup is older. Missing data, cache hits and indoor-only updates do not advance it.
 
 Threshold values are persisted to `/settings.json` on the ESP32 filesystem and survive reboot.
 
-If MQTT is misconfigured or unreachable the ESP32 keeps running normally -- MQTT is best-effort and never blocks the main control loop.
+Local control continues if the broker is unavailable. The ESP32 sends keepalive pings during quiet periods and republishes the current state on reconnect. Sensor requests and connection attempts run synchronously and can delay the next control cycle.
 
 ## Using it in Home Assistant
 
@@ -146,7 +149,7 @@ After the device shows up under **Settings -> Devices & services -> MQTT -> 1 de
 
 Two ways:
 
-1. **From the device page**: Settings -> Devices & services -> MQTT -> 1 device -> PurpleAir Relay. The "Controls" section shows the **Mode** dropdown. Click it, pick `OFF` / `ON` / `PURPLEAIR`. The change reaches the firmware in <1 s.
+1. **From the device page**: Settings -> Devices & services -> MQTT -> 1 device -> PurpleAir Relay. The "Controls" section shows the **Mode** dropdown. Click it, pick `OFF` / `ON` / `PURPLEAIR`. The ESP32 applies the command when it next processes MQTT messages.
 2. **From a dashboard** (much faster after setup, see below).
 
 ### View the AQI history graph
@@ -183,7 +186,7 @@ Keep `enable < disable`. Hysteresis prevents the relay from chattering near the 
 
 ### Force an AQI refresh
 
-`button.purpleair_relay_refresh_aqi` triggers an immediate poll of the PurpleAir API and the local sensors, bypassing the normal poll interval. Useful for testing or after a known AQI change in your area.
+`button.purpleair_relay_refresh_aqi` rechecks both zones in [source priority order](setup.md#air-quality-sources), bypassing the normal poll intervals. A healthy local source avoids remote requests. Useful for testing or after a known AQI change in your area.
 
 ### Set up an automation
 

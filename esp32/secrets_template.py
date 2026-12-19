@@ -5,17 +5,25 @@
 WIFI_SSID = ""  # "YOUR_WIFI_SSID"
 WIFI_PASSWORD = ""  # "YOUR_WIFI_PASSWORD"
 
-# PurpleAir Configuration
-PURPLE_AIR_API_KEY = ""  # "YOUR_API_KEY"
+# Local AirGradient monitors: enter LAN IPs or hostnames without http://.
+AIRGRADIENT_OUTDOOR_HOST = ""  # e.g. "192.168.1.100"
+AIRGRADIENT_INDOOR_HOST = ""
 
-# Sensor IDs
-OUTDOOR_SENSOR_IDS = []  # Your outdoor sensor IDs, [12345, 67890]
-INDOOR_SENSOR_IDS = []  # Your indoor sensor IDs (optional, leave empty if none)
+# Optional outdoor backups. Public AirGradient Map location IDs, in priority order.
+AIRGRADIENT_FALLBACK_IDS = []  # e.g. [123, 456]
+AIRGRADIENT_HOME_ID = None  # Your own public map location ID, excluded from backup
+# Optional discovery: sends a search box to AirGradient only during fallback.
+NEARBY_CENTER = None  # (latitude, longitude) near the house
+NEARBY_RADIUS_KM = 10
 
-# Local sensor IPs (optional) - for direct HTTP access on local network
-# IMPORTANT: These must be in the same order as OUTDOOR_SENSOR_IDS
-LOCAL_OUTDOOR_SENSOR_IPS = []  # e.g., ["192.168.1.100", "192.168.1.101"]
-LOCAL_INDOOR_SENSOR_IPS = []  # e.g., ["192.168.1.102"]
+# Local PurpleAir monitors. These still work without a key.
+LOCAL_OUTDOOR_SENSOR_IPS = []
+LOCAL_INDOOR_SENSOR_IPS = []
+
+# Optional PurpleAir API. Use working, independent neighbors for outdoor backup.
+PURPLE_AIR_API_KEY = ""
+OUTDOOR_SENSOR_IDS = []
+INDOOR_SENSOR_IDS = []
 
 # Google Forms (optional)
 GOOGLE_FORMS_URL = ""  # Your Google Forms submission URL
@@ -23,7 +31,7 @@ GOOGLE_FORMS_ENABLED = False
 
 # MQTT / Home Assistant (optional)
 # Leave MQTT_BROKER blank to disable. See esp32/docs/home_assistant.md.
-MQTT_BROKER = ""        # Broker host or IP, e.g. "192.168.1.10"
+MQTT_BROKER = ""  # Broker host or IP, e.g. "192.168.1.10"
 MQTT_PORT = 1883
-MQTT_USER = ""          # Blank for anonymous
-MQTT_PASSWORD = ""      # Blank for anonymous
+MQTT_USER = ""  # Blank for anonymous
+MQTT_PASSWORD = ""  # Blank for anonymous

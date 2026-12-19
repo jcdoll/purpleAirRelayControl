@@ -1,10 +1,11 @@
 # PurpleAir Relay Control System
 
-A complete air quality monitoring and HVAC control system using PurpleAir sensors, Arduino relay control, and web-based data visualization.
+This project controls ventilation from outdoor air quality, tracks indoor readings and optionally logs to Google Sheets for a web dashboard.
 
-## System Overview
+## Controllers
 
-This project monitors indoor air quality using PurpleAir sensors and automatically controls ventilation through Arduino-based relays. Data is logged to Google Sheets and visualized through an interactive web dashboard.
+- [ESP32-S3 Reverse TFT Feather](esp32/README.md) runs MicroPython. It supports AirGradient and PurpleAir, automatic outdoor fallback, and Home Assistant via MQTT. Start with the [sensor configuration](esp32/docs/setup.md#air-quality-sources).
+- [Arduino MKR WiFi 1010](arduino/README.md) runs the original PurpleAir sketch.
 
 ## Components
 
@@ -27,7 +28,6 @@ This project monitors indoor air quality using PurpleAir sensors and automatical
 ### Arduino Setup
 - Configure WiFi credentials and PurpleAir sensor IDs
 - Upload sketch to Arduino using Arduino IDE
-```
 
 ### Dashboard Setup
 ```bash
@@ -39,10 +39,10 @@ npm run deploy  # Deploy to GitHub Pages
 
 ## Data Flow
 
-1. **PurpleAir Sensor** → Measures PM2.5 levels
-2. **Arduino** → Reads sensor data and controls relay
-3. **Google Sheets** → Logs all measurements
-4. **Web Dashboard** → Visualizes patterns and trends
+1. **AirGradient or PurpleAir** -> Measures PM2.5 levels
+2. **ESP32 or Arduino** -> Reads sensor data and controls relay
+3. **Google Sheets** -> Logs all measurements
+4. **Web Dashboard** -> Visualizes patterns and trends
 
 ## Configuration
 
@@ -57,14 +57,14 @@ npm run deploy  # Deploy to GitHub Pages
 
 ## Hardware Requirements
 
-- Arduino (ESP32 future work) - see detailed Arduino README
+- ESP32-S3 Reverse TFT Feather or Arduino MKR WiFi 1010
 - Relay module
-- PurpleAir sensor
+- AirGradient (ESP32 only) or PurpleAir sensor
 - Ventilation system connection know how
 
 ## Software Requirements
 
-- Arduino IDE
+- MicroPython for ESP32 or Arduino IDE for the MKR
 - Google account for spreadsheet logging
 - Node.js and npm (for dashboard)
 
