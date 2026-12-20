@@ -146,12 +146,6 @@ def parse_arguments(argv: list[str]):
     return parser.parse_args(argv)
 
 
-def find_port():
-    """Try to find the ESP32 port automatically"""
-    # Use mpremote's auto-detection - it's more reliable than manual detection
-    return "auto"
-
-
 def run_mpremote_cmd(cmd_parts, timeout=10, retries=2):
     """Run an mpremote command with proper error handling"""
     for attempt in range(retries + 1):
