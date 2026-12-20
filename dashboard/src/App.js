@@ -34,6 +34,13 @@ import ViewSelector from './components/Controls/ViewSelector';
 import DateRangeControls from './components/Controls/DateRangeControls';
 import { CSV_URL, FILTER_EFFICIENCY_CSV_URL, REFRESH_INTERVAL, VIEW_TYPES, TIME_CONSTANTS } from './constants/app';
 
+// A missing channel is a gap in that series. Zero is a valid measurement.
+function parseAQI(cell) {
+  if (!cell?.trim()) return null;
+  const value = Number(cell);
+  return Number.isFinite(value) && value >= 0 ? value : null;
+}
+
 function App() {
   // Consolidated state management
   const [state, setState] = useState({
@@ -65,6 +72,7 @@ function App() {
     return new Promise((resolve, reject) => {
       Papa.parse(csvText, {
         header: true,
+        skipEmptyLines: 'greedy',
         complete: (results) => {
           if (results.errors.length > 0) {
             reject(new Error('CSV parsing error: ' + results.errors[0].message));
@@ -72,14 +80,14 @@ function App() {
           }
           
           const processedData = results.data
-            .filter(row => row.Timestamp && row.OutdoorAirQuality && row.IndoorAirQuality)
+            .filter(row => row.Timestamp)
             .map(row => {
               const timestamp = new Date(row.Timestamp);
               return {
                 timestamp,
                 Timestamp: row.Timestamp,
-                IndoorAirQuality: parseFloat(row.IndoorAirQuality),
-                OutdoorAirQuality: parseFloat(row.OutdoorAirQuality),
+                IndoorAirQuality: parseAQI(row.IndoorAirQuality),
+                OutdoorAirQuality: parseAQI(row.OutdoorAirQuality),
                 hour: timestamp.getHours(),
                 date: formatDateToYMD(timestamp),
                 dayOfWeek: timestamp.toLocaleDateString('en-US', { weekday: 'long' }),
@@ -88,7 +96,7 @@ function App() {
                 log_reason: row.Reason || ''
               };
             })
-            .filter(row => !isNaN(row.timestamp.getTime()) && !isNaN(row.IndoorAirQuality) && !isNaN(row.OutdoorAirQuality))
+            .filter(row => !isNaN(row.timestamp.getTime()))
             .sort((a, b) => a.timestamp - b.timestamp);
           
           resolve(processedData);
@@ -276,17 +284,11 @@ function App() {
 
   // Calculate latest sensor values summary
   const summary = useMemo(() => {
-    if (data.length === 0) {
-      return { indoorLatest: 'N/A', outdoorLatest: 'N/A' };
-    }
     const latest = data[data.length - 1];
-    const indoor = (!isNaN(latest.IndoorAirQuality) && latest.IndoorAirQuality !== null)
-      ? latest.IndoorAirQuality.toFixed(1)
-      : 'N/A';
-    const outdoor = (!isNaN(latest.OutdoorAirQuality) && latest.OutdoorAirQuality !== null)
-      ? latest.OutdoorAirQuality.toFixed(1)
-      : 'N/A';
-    return { indoorLatest: indoor, outdoorLatest: outdoor };
+    return {
+      indoorLatest: latest?.IndoorAirQuality?.toFixed(1) ?? 'N/A',
+      outdoorLatest: latest?.OutdoorAirQuality?.toFixed(1) ?? 'N/A'
+    };
   }, [data]);
 
   // Handle loading and error states
