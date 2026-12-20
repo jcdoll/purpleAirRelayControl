@@ -1,47 +1,55 @@
-# Persistent settings on the ESP32 filesystem.
-#
-# Stored in /settings.json. Loaded on boot to override config defaults; updated
-# when the user changes runtime values from Home Assistant. Only the keys in
-# PERSISTED_KEYS are honoured -- everything else is ignored.
-
+# Persist the two Home Assistant sliders as one validated threshold pair.
 import json
+import sys
+
+if sys.implementation.name != "micropython":
+    from types import ModuleType
 
 SETTINGS_FILE = "settings.json"
 PERSISTED_KEYS = ("AQI_ENABLE_THRESHOLD", "AQI_DISABLE_THRESHOLD")
 
 
-def load(config_module):
+def _valid(data: dict) -> bool:
+    # Both comparisons in automatic mode are inclusive. Overlap cycles the relay.
+    enable, disable = (data[key] for key in PERSISTED_KEYS)
+    if type(enable) is int and type(disable) is int and 0 <= enable < disable <= 500:
+        return True
+    print("Ignoring thresholds: expected 0 <= enable < disable <= 500")
+    return False
+
+
+def load(config_module: "ModuleType") -> None:
+    # Validate partial settings from earlier firmware against the active defaults.
     try:
         with open(SETTINGS_FILE) as f:
             data = json.load(f)
     except OSError:
         return
-    except Exception as e:
-        print(f"Settings load error: {type(e).__name__}: {e}")
+    except ValueError:
+        print("Ignoring unreadable settings")
         return
-    for key, value in data.items():
-        if key in PERSISTED_KEYS and hasattr(config_module, key):
+    if not isinstance(data, dict):
+        print("Ignoring invalid settings")
+        return
+    pair = {key: data.get(key, getattr(config_module, key)) for key in PERSISTED_KEYS}
+    if _valid(pair):
+        for key, value in pair.items():
             setattr(config_module, key, value)
-            print(f"Loaded {key} = {value}")
 
 
-def save(name, value, config_module):
+def save(name: str, value: int, config_module: "ModuleType") -> bool:
     if name not in PERSISTED_KEYS:
-        print(f"Settings save: ignoring unknown key {name}")
+        return False
+    pair = {key: getattr(config_module, key) for key in PERSISTED_KEYS}
+    pair[name] = value
+    if not _valid(pair):
         return False
     try:
-        try:
-            with open(SETTINGS_FILE) as f:
-                data = json.load(f)
-        except OSError:
-            data = {}
-        data[name] = value
-        if hasattr(config_module, name):
-            setattr(config_module, name, value)
         with open(SETTINGS_FILE, "w") as f:
-            json.dump(data, f)
-        print(f"Saved {name} = {value}")
-        return True
-    except Exception as e:
-        print(f"Settings save error: {type(e).__name__}: {e}")
+            json.dump(pair, f)
+    except OSError as exc:
+        print(f"Settings save error: {exc}")
         return False
+    setattr(config_module, name, value)
+    print(f"Saved {name} = {value}")
+    return True
