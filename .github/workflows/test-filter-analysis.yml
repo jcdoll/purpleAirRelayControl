@@ -136,13 +136,14 @@ jobs:
         validate_config(config)
         print('Test configuration passes validation')
         
-        # Test invalid config (missing required section)
+        # Change only the required section being tested.
+        del config['google_sheets']
         try:
-            invalid_config = {'incomplete': 'config'}
-            validate_config(invalid_config)
-            assert False, 'Should have failed validation'
-        except (KeyError, ValueError, AssertionError):
+            validate_config(config)
+        except (KeyError, ValueError):
             print('Invalid configuration correctly rejected')
+        else:
+            raise SystemExit('Configuration without google_sheets was accepted')
         "
 
   # Job to test documentation and code quality
