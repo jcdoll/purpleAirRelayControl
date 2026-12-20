@@ -4,9 +4,6 @@
 # Claude Code local settings
 .claude/
 
-# Arduino
-arduino_secrets.h
-
 # React dashboard
 dashboard/node_modules/
 dashboard/build/

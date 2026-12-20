@@ -9,6 +9,7 @@ on:
     branches: [ master ]
     paths:
       - 'dashboard/**'
+      - '!dashboard/README.md'
 
 permissions:
   contents: read

@@ -1,42 +1,18 @@
-# Case and wiring
+# ESP32-S3 wall plate
 
-The case is optional if you have another mounting method.
+[plate.scad](plate.scad) defines the optional mounting plate for the ESP32-S3
+Reverse TFT Feather, Power Relay FeatherWing and sCharge S39. The model lists
+the screw sizes and heat-set inserts.
 
-* Generate STLs
-	* install OpenSCAD if necessary
-	* run exportSTLs.bat in this repository
-* Print box and shelf
-	* print external perimeters first for dimensional accuracy
-	* recommended settings: 0.3 mm layer height, 15% infill, slow enough perimeters to avoid overextruded corners
+With OpenSCAD on your PATH, run this command from the `case` directory.
 
-## Installation
+```sh
+openscad -o plate.stl plate.scad
+```
 
-* Fill box
-	* attach arduino to the case with M3x4 screws (or longer if you have washers available)
-		* the fasteners should self tap the holes if your printer is accurate
-		* don't overtighten or you will strip the plastic
-	* attach the switch to the case using included screws/washers
-	* wire the switch to the board (see below)
-	* wire the relay outputs to whatever you are controlling
-* Attach wall mount
-	* install the wall mount (holds box) to a nearby wall using your preferred method (drywall fasteners, adhesive, etc)
-* Wiring
-	* run wires from your HVAC equipment to the Arduino mounting location
-	* i'd recommend using a quick disconnect (e.g. Wago) between the HVAC equipment and the Arduino to allow for easy box removal
-	* connect a powered micro usb cable to the Arduino
-* Test
-	* confirm that your HVAC equipment is controlled appropriately with the switch in the on/off/purpleair positions
-
-## Switch wiring
-
-We are using a three-way on-off-on switch. The two middle pins go to the microcontroller. Depending on the switch position they are either NC (pulled high) or grounded. This allows the microcontroller to monitor the state of the switch.
-
-| Pin | Connection | Pin | Connection |
-|-----|------------|-----|------------|
-| A   | GND        | D   | NC         |
-| B   | A2 (pin 3) | E   | A1 (pin 4) |
-| C   | NC         | F   | GND        |
-
+On Windows, [exportSTLs.bat](exportSTLs.bat) exports the same plate.
+Print with the flat back on the bed. See the [ESP32 wiring guide](../esp32/docs/wiring.md)
+for the controller connections.
 
 ## HVAC wiring
 

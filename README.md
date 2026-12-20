@@ -1,73 +1,27 @@
 # PurpleAir Relay Control System
 
-This project controls ventilation from outdoor air quality, tracks indoor readings and optionally logs to Google Sheets for a web dashboard.
+The only supported controller is the [ESP32-S3 Reverse TFT Feather running MicroPython](esp32/README.md).
+It uses outdoor PM2.5 readings from AirGradient or PurpleAir to control ventilation,
+tracks indoor air quality separately, and supports manual override.
 
-## Controllers
+## Set up the controller
 
-- [ESP32-S3 Reverse TFT Feather](esp32/README.md) runs MicroPython. It supports AirGradient and PurpleAir, automatic outdoor fallback, and Home Assistant via MQTT. Start with the [sensor configuration](esp32/docs/setup.md#air-quality-sources).
-- [Arduino MKR WiFi 1010](arduino/README.md) runs the original PurpleAir sketch.
+1. Follow the [hardware guide](esp32/docs/hardware.md) and [wiring guide](esp32/docs/wiring.md).
+   The [wall plate](case/README.md) is optional.
+2. For a new board, follow the [MicroPython setup guide](esp32/docs/setup.md).
+3. Configure WiFi, indoor and outdoor monitors, and [outdoor fallback stations](esp32/docs/setup.md#air-quality-sources)
+   in `esp32/secrets.py`. For a new setup, start from [secrets_template.py](esp32/secrets_template.py).
+4. [Deploy from the esp32 directory](esp32/docs/setup.md#step-9-deploy-project-code)
+   and [verify the readings](esp32/docs/setup.md#verify-the-readings).
 
-## Components
+## Optional integrations
 
-### 1. Arduino Relay Control (`/arduino`)
-- Monitors PurpleAir sensor data (local sensor or API access)
-- Indoor and outdoor station support
-- Controls ventilation based on configurable air quality thresholds
-- Logs data to Google Sheets
-- Manual override capability
-
-### 2. Web Dashboard (`/dashboard`)
-- Interactive visualization of air quality trends
-- Identifies spike times and trends
-- Real-time updates from Google Sheets
-
-**Live Demo:** [https://jcdoll.github.io/purpleAirRelayControl](https://jcdoll.github.io/purpleAirRelayControl)
-
-## Quick Start
-
-### Arduino Setup
-- Configure WiFi credentials and PurpleAir sensor IDs
-- Upload sketch to Arduino using Arduino IDE
-
-### Dashboard Setup
-```bash
-cd dashboard
-npm install
-npm start  # Run locally
-npm run deploy  # Deploy to GitHub Pages
-```
-
-## Data Flow
-
-1. **AirGradient or PurpleAir** -> Measures PM2.5 levels
-2. **ESP32 or Arduino** -> Reads sensor data and controls relay
-3. **Google Sheets** -> Logs all measurements
-4. **Web Dashboard** -> Visualizes patterns and trends
-
-## Configuration
-
-### Arduino Configuration
-- Set WiFi credentials in the sketch
-- Configure PurpleAir sensor IDs
-- Adjust relay control thresholds
-
-### Dashboard Configuration
-- Update Google Sheets CSV URL in `dashboard/src/App.js`
-- Customize visualization preferences
-
-## Hardware Requirements
-
-- ESP32-S3 Reverse TFT Feather or Arduino MKR WiFi 1010
-- Relay module
-- AirGradient (ESP32 only) or PurpleAir sensor
-- Ventilation system connection know how
-
-## Software Requirements
-
-- MicroPython for ESP32 or Arduino IDE for the MKR
-- Google account for spreadsheet logging
-- Node.js and npm (for dashboard)
+- [Home Assistant](esp32/docs/home_assistant.md) uses MQTT for monitoring and control.
+- [Google Forms logging](esp32/docs/setup.md#optional-google-forms-logging) sends readings to Google Sheets.
+  The [React dashboard](dashboard/README.md) displays trends from published CSV data.
+  See the [live dashboard](https://jcdoll.github.io/purpleAirRelayControl).
+- [Filter efficiency analysis](scripts/filter_efficiency_analysis/README.md) estimates how well the system filters outdoor particles.
 
 ## License
 
-This project is licensed under the MIT License - see the LICENSE file for details.
+[MIT](LICENSE)
