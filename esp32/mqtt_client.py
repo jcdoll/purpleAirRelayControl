@@ -67,10 +67,14 @@ class MQTTManager:
                 if mode in VALID_MODES and self.mode_callback:
                     self.mode_callback(mode)
                     print(f"MQTT cmd: mode -> {mode}")
-            elif topic_str == CMD_THR_ENABLE_TOPIC and self.threshold_callback:
-                self.threshold_callback("AQI_ENABLE_THRESHOLD", int(float(msg_str)))
-            elif topic_str == CMD_THR_DISABLE_TOPIC and self.threshold_callback:
-                self.threshold_callback("AQI_DISABLE_THRESHOLD", int(float(msg_str)))
+            elif topic_str in (CMD_THR_ENABLE_TOPIC, CMD_THR_DISABLE_TOPIC) and self.threshold_callback:
+                number = float(msg_str)
+                value = int(number)
+                if number != value:
+                    print("Ignoring fractional AQI threshold")
+                    return
+                key = "AQI_ENABLE_THRESHOLD" if topic_str == CMD_THR_ENABLE_TOPIC else "AQI_DISABLE_THRESHOLD"
+                self.threshold_callback(key, value)
             elif topic_str == CMD_REFRESH_TOPIC and self.refresh_callback:
                 self.refresh_callback()
                 print("MQTT cmd: refresh")

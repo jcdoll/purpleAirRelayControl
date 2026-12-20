@@ -1,5 +1,8 @@
+import importlib
+import sys
 import time
 from pathlib import Path
+from unittest.mock import Mock
 
 import config
 import pytest
@@ -13,6 +16,24 @@ def isolate_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(config, "AQI_ENABLE_THRESHOLD", 120)
     monkeypatch.setattr(config, "AQI_DISABLE_THRESHOLD", 130)
+
+
+def test_mqtt_slider_values(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Accept whole decimal payloads, but never truncate a fractional edit."""
+    broker = Mock()
+    monkeypatch.setitem(sys.modules, "umqtt.simple", Mock())
+    mqtt = importlib.import_module("mqtt_client")
+    monkeypatch.setattr(mqtt, "MQTTClient", Mock(return_value=broker))
+    monkeypatch.setattr(config, "MQTT_BROKER", "test")
+    manager = mqtt.MQTTManager(threshold_callback=lambda key, value: settings.save(key, value, config))
+    assert manager.connect()
+    receive = broker.set_callback.call_args.args[0]
+    receive(b"purpleair/threshold_enable/set", b"100.0")
+    receive(b"purpleair/threshold_disable/set", b"140")
+    receive(b"purpleair/threshold_enable/set", b"-0.5")
+    receive(b"purpleair/threshold_disable/set", b"500.9")
+    receive(b"purpleair/threshold_enable/set", b"140")
+    assert (config.AQI_ENABLE_THRESHOLD, config.AQI_DISABLE_THRESHOLD) == (100, 140)
 
 
 @pytest.mark.parametrize("enable", [130, 135])
