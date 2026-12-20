@@ -224,21 +224,24 @@ export const processTimeSeriesData = (filteredData) => {
  * @param {Object[]} filteredData - Array of data objects with IndoorAirQuality, OutdoorAirQuality fields
  * @returns {Object} Object with x (outdoor values) and y (indoor values) arrays
  */
-export const processCorrelationData = (filteredData) => {
+export const processCorrelationData = (rows) => {
+  const pairs = rows.filter(row =>
+    isValidValue(row.IndoorAirQuality) && isValidValue(row.OutdoorAirQuality)
+  );
   return {
-    x: filteredData.map(d => d.OutdoorAirQuality),
-    y: filteredData.map(d => d.IndoorAirQuality),
+    x: pairs.map(d => d.OutdoorAirQuality),
+    y: pairs.map(d => d.IndoorAirQuality),
     mode: 'markers',
     type: 'scatter',
     marker: {
-      color: filteredData.map(d => getAQIColor(d.IndoorAirQuality)),
+      color: pairs.map(d => getAQIColor(d.IndoorAirQuality)),
       size: 4,
       line: {
         color: 'rgba(0,0,0,0.3)',
         width: 1
       }
     },
-    text: filteredData.map(d => `Hour: ${d.hour}:00<br>Indoor: ${d.IndoorAirQuality.toFixed(1)} AQI`),
+    text: pairs.map(d => `Hour: ${d.hour}:00<br>Indoor: ${d.IndoorAirQuality.toFixed(1)} AQI`),
     hovertemplate: 'Outdoor: %{x:.1f}<br>Indoor: %{y:.1f}<br>%{text}<extra></extra>'
   };
 };

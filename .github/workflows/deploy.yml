@@ -40,6 +40,10 @@ jobs:
         cd dashboard
         npm ci
     
+    - name: Test dashboard
+      working-directory: dashboard
+      run: npm test -- --watchAll=false
+
     - name: Build
       run: |
         cd dashboard
@@ -54,6 +58,7 @@ jobs:
         path: dashboard/build
   
   deploy:
+    if: github.event_name == 'push'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

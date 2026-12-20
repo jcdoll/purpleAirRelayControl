@@ -328,7 +328,7 @@ export const getScatterOptions = (overrides = {}) => ({
 
 // Common tooltip formatters
 export const TOOLTIP_FORMATTERS = {
-  aqi: (value) => value ? `${value.toFixed(1)} AQI` : 'No data',
+  aqi: (value) => Number.isFinite(value) ? `${value.toFixed(1)} AQI` : 'No data',
   date: (value) => new Date(value).toLocaleDateString(),
   hour: (value) => `${value}:00`,
   datetime: 'dd MMM yyyy HH:mm'
