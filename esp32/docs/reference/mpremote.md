@@ -1,5 +1,9 @@
 # mpremote Quick Reference
 
+For project updates, use the [deployment guide](deployment.md). Individual
+file commands and probes can interrupt the running controller. Run
+`mpremote reset` on the selected board afterward to restart `main.py`.
+
 ## Common Commands
 
 ### Connection
@@ -17,9 +21,6 @@ mpremote
 ```bash
 # Copy file to device
 mpremote cp local_file.py :remote_file.py
-
-# Copy all Python files
-mpremote cp *.py :
 
 # Copy file from device
 mpremote cp :remote_file.py local_file.py
@@ -101,5 +102,4 @@ mpremote exec "import os; print(os.statvfs('/'))"
 alias mpr='mpremote'
 alias mprrepl='mpremote repl'
 alias mprls='mpremote ls'
-alias mprup='mpremote cp *.py : + reset'
 ```

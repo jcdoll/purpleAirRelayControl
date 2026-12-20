@@ -52,10 +52,8 @@ NEVER perform hardware operations without confirming device state:
 
 ### 3. File Management
 
-Always add new Python files to `deploy.py` FILES list:
-- Test scripts must be added to deployment or they won't be accessible on the board
-- Keep all ESP32 code in the `/esp32` directory
-- Use descriptive filenames (e.g., `test_neopixel.py` not `test.py`)
+List firmware modules and board libraries in [deploy_manifest.txt](../deploy_manifest.txt).
+Keep host tests and development scripts off the board.
 
 ## Code Style Guidelines
 
@@ -93,49 +91,10 @@ except Exception as e:
 
 ## Development Workflow
 
-### Basic Deploy and Test Cycle
-
-```bash
-# 1. Make your changes
-# 2. Add new files to deploy.py if needed
-# 3. Deploy all files
-python deploy.py
-
-# 4. Test your changes
-mpremote connect auto repl
->>> import your_module
-
-# Or run directly
-mpremote connect auto exec "import your_module"
-```
-
-### Testing Individual Components
-
-```bash
-# Test LED functionality
-mpremote exec "import simple_led_test"
-
-# Test display
-mpremote exec "import hardware_test"
-
-# Check board configuration
-mpremote exec "import check_board"
-```
-
-### Running Main Application
-
-```bash
-# Interactive mode
-mpremote repl
->>> import main
-
-# Direct execution
-mpremote exec "import main"
-
-# Reset and run
-mpremote reset
-mpremote exec "import main"
-```
+Run `python scripts/quality_check.py` from `esp32` for the host tests and Ruff.
+Follow the [deployment guide](reference/deployment.md) for transfers,
+failed files and startup checks. Use the [mpremote reference](reference/mpremote.md)
+for individual device commands.
 
 ## Debugging
 
@@ -162,7 +121,7 @@ gc.collect()  # Force garbage collection
 ### Common Issues and Solutions
 
 ImportError: no module named 'xyz'
-- File not added to deploy.py
+- File missing from `deploy_manifest.txt`
 - Deployment failed
 - Check with: `mpremote ls`
 
@@ -231,7 +190,7 @@ esp32/
 ## Quality Assurance
 
 ### Pre-deployment Checklist
-1. [ ] File added to deploy.py?
+1. [ ] All board files listed in `deploy_manifest.txt`?
 2. [ ] No Unicode characters or docstrings?
 3. [ ] Error handling added?
 4. [ ] Hardware pins configured correctly?
@@ -271,42 +230,6 @@ If TinyUF2 bootloader was accidentally overwritten:
 2. Then flash MicroPython using UF2 method
 
 3. Test functionality before proceeding
-
-## Quick Command Reference
-
-For basic setup commands, see [Setup Guide](setup.md). For comprehensive command reference, see [mpremote Reference](reference/mpremote.md).
-
-Development Workflow:
-```bash
-# Deploy everything
-python deploy.py
-
-# Interactive debugging
-mpremote repl
-
-# Test specific modules
-mpremote exec "import module_name"
-
-# Check board status
-mpremote exec "import gc; print(gc.mem_free())"
-```
-
-## Future Improvements
-
-### Planned Quality Tools (Phase 2)
-- [ ] Set up pytest framework with hardware mocking
-- [ ] Add code formatting with black
-- [ ] Implement linting with flake8
-- [ ] Add type checking where possible
-- [ ] Create CI/CD pipeline
-- [ ] Add automated testing
-
-### Code Organization (Ongoing)
-- [x] Split large modules (ui_manager.py → display_manager.py + led_manager.py)
-- [x] Create shared utilities to eliminate code duplication
-- [x] Consolidate documentation structure
-- [ ] Add comprehensive unit tests
-- [ ] Implement configuration validation
 
 ## Documentation Standards
 

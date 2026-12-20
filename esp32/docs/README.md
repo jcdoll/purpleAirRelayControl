@@ -19,12 +19,12 @@ This directory contains comprehensive documentation for the ESP32-S3 Reverse TFT
 
 ### Reference Materials
 - [reference/mpremote.md](reference/mpremote.md) - mpremote command reference
-- [reference/deployment.md](reference/deployment.md) - Deploy script improvements and history
+- [reference/deployment.md](reference/deployment.md) - Update the controller, retry failed files and verify startup
 
 ## Key Information
 
 ### Hardware Safety
-CRITICAL: Always confirm device bootloader state before flash operations. See [Hardware Safety Rules](development.md#hardware-safety-rules).
+CRITICAL: Always confirm device bootloader state before flash operations. See [Hardware Safety Rules](development.md#2-hardware-safety-rules).
 
 ### MicroPython Constraints
 NO UNICODE OR DOCSTRINGS: MicroPython cannot handle UTF-8 files with Unicode characters or triple-quoted docstrings. See [Critical Rules](development.md#critical-rules).

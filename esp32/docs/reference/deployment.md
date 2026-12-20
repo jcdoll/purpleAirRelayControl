@@ -1,83 +1,58 @@
-# ESP32 MicroPython Deployment Script Improvements
+# Deploy the ESP32 controller
 
-## Problem Solved
+Use this guide to update an ESP32-S3 Reverse TFT Feather already running MicroPython.
+For a new board, start with [setup](../setup.md). Run these commands from the
+`esp32` directory with the project's Python environment active.
 
-The original deployment script was experiencing timeout errors during filesystem formatting operations:
+## Prepare the update
 
-```
-subprocess.TimeoutExpired: Command '['mpremote', 'connect', 'port:COM5', 'exec', "
-import os
-import flashbdev
-try:
-    # Format the filesystem
-    os.umount('/')
-    os.VfsFat.mkfs(flashbdev.bdev)
-    os.mount(flashbdev.bdev, '/')
-    print('Filesystem formatted successfully')
-    print(f'Files after format: {os.listdir()}')
-except Exception as e:
-    print(f'Format error: {e}')
-"]' timed out after 10 seconds
-```
+1. Install the host tools with `python -m pip install -r requirements.txt`.
+2. Keep your existing `secrets.py` when upgrading. For a new board, copy
+   [secrets_template.py](../../secrets_template.py) to `secrets.py` and
+   [configure the sensors](../setup.md#air-quality-sources).
+3. Run `python scripts/quality_check.py` to run the host tests and Ruff.
+   This step runs locally without a board.
 
-## Key Improvements Made
+[deploy_manifest.txt](../../deploy_manifest.txt) lists the firmware, libraries
+and utilities. Each entry is relative to the current `esp32` directory.
+An absent local `secrets.py` leaves the board's copy in place. A local copy
+updates the board. A missing or empty manifest or missing required file stops
+the update before the script contacts the board.
 
-### 1. **Eliminated Problematic Filesystem Formatting**
-- **Before**: Attempted to unmount, format, and remount the entire filesystem using `flashbdev` and `VfsFat.mkfs()`
-- **After**: Use individual file operations to remove existing files, letting MicroPython handle filesystem management automatically
-- **Why**: Filesystem formatting is complex, error-prone, and often unnecessary for simple file deployment
+## Transfer and start
 
-### 2. **Simplified Connection Management**
-- **Before**: Used explicit `port:COM5` syntax with complex retry logic and 2-second delays
-- **After**: Use `mpremote connect auto` for reliable auto-detection with minimal delays
-- **Why**: Modern mpremote handles connection management better internally
+Connect the intended board over USB. Use `python deploy.py` for automatic port
+selection. To select the port explicitly, use the name reported on your machine.
 
-### 3. **Modern Best Practices Implementation**
-- **Incremental deployment**: Only deploy files that exist, skip missing ones gracefully
-- **Safer error handling**: Comprehensive try/catch blocks with proper type checking
-- **Cleaner output**: Progress indicators with ✓/✗ symbols for better user experience
-- **Flexible operation modes**: `--clean`, `--retry`, `--list` options for different use cases
+| Platform | Example |
+| --- | --- |
+| macOS | `python deploy.py --port /dev/cu.usbmodem101` |
+| Windows | `python deploy.py --port COM5` |
+| Linux | `python deploy.py --port /dev/ttyACM0` |
 
-### 4. **Reduced Complexity**
-- **Before**: 350+ lines with complex filesystem manipulation, extensive retry logic, and OS-specific handling
-- **After**: ~300 lines focusing on core functionality with robust error handling
-- **Why**: Simpler code is more maintainable and less prone to edge-case failures
+The script creates missing project directories and transfers the listed files.
+Files already up to date count as successful. Once every file succeeds,
+the script sends `mpremote reset` to start the controller. A
+[soft reset from the raw REPL](https://docs.micropython.org/en/latest/reference/reset_boot.html)
+skips `main.py`. Check the display or [verify readings in Home Assistant](../setup.md#verify-the-readings)
+to confirm the application started.
 
-## New Usage Options
+## Failed transfers
 
-```bash
-# Basic deployment (recommended)
-python deploy.py
+- A failed copy or removal leaves the affected paths in `.failed_files.txt`
+  and skips the final reset. Restore missing files or resolve the connection
+  problem, then run the printed retry command, for example
+  `python deploy.py --port COM5 --retry`.
+- A retry requires a nonempty list and every listed file. A successful update
+  clears the list.
+- If the reset command alone failed after a complete transfer, reconnect the
+  board and use `mpremote connect COM5 reset` with your port.
 
-# Clean deployment (remove all Python files first)
-python deploy.py --clean
+## Other options
 
-# Use specific port
-python deploy.py COM5
-
-# List files on board
-python deploy.py --list
-
-# Retry failed files from previous deployment
-python deploy.py --retry
-```
-
-## Benefits
-
-1. **Eliminates timeout errors** - No more complex filesystem operations that can hang
-2. **Faster deployment** - Reduced delays and simpler operations
-3. **Better error recovery** - Individual file failures don't stop entire deployment
-4. **Cross-platform reliability** - Works consistently on Windows, macOS, and Linux
-5. **Cleaner output** - Better progress indication and error reporting
-
-## Technical Details
-
-The script now follows 2024/2025 MicroPython deployment best practices:
-
-- Uses `mpremote connect auto` for reliable device detection
-- Leverages mpremote's built-in soft-reset functionality
-- Implements defensive programming for stdout/stderr access
-- Provides incremental deployment with partial failure handling
-- Maintains compatibility with existing file structure
-
-This approach aligns with the official MicroPython documentation and community best practices, avoiding the complex low-level filesystem manipulation that was causing the original timeout issues. 
+| Option | Effect |
+| --- | --- |
+| `--clean` | Remove each existing project Python file just before replacing it. Cleanup leaves credentials, settings and unrelated files in place. |
+| `--list` | List the board's root directory. Like other [mpremote file operations](https://docs.micropython.org/en/v1.25.0/reference/mpremote.html), this can interrupt the running program. Use a normal reset to resume. |
+| `--manifest my-files.txt` | Use a different file list. Blank lines and comments starting with `#` are ignored. |
+| `--files extra.py` | Include additional local files in the same transfer. |
