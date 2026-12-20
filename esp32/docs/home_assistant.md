@@ -182,7 +182,9 @@ Save. You can now glance at the dashboard, change the mode, and see AQI trends i
 
 The values persist across reboots. To revert to the firmware defaults, delete `/settings.json` on the device (`mpremote rm settings.json`).
 
-Keep `enable < disable`. Hysteresis prevents the relay from chattering near the threshold.
+The controller accepts whole numbers with `0 <= enable < disable <= 500`.
+It ignores overlapping thresholds so steady air quality cannot repeatedly switch the relay.
+When moving both sliders past the old range, raise disable first or lower enable first.
 
 ### Force an AQI refresh
 

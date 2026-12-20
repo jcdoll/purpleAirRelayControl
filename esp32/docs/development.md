@@ -215,7 +215,6 @@ esp32/
 ├── utils/               # Shared utility modules
 │   ├── error_handling.py
 │   ├── aqi_colors.py
-│   ├── connection_retry.py
 │   └── status_display.py
 └── lib/                 # External libraries
     ├── st7789py.py
