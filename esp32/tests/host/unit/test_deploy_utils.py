@@ -40,7 +40,7 @@ class Board:
             assert Path(args[0]).is_file()
             self.copied.append(args[1])
             self.files.add(args[1].lstrip(":"))
-        elif action == "soft-reset":
+        elif action == "reset":
             self.resets += 1
         else:
             pytest.fail(f"Unexpected mpremote command: {cmd}")
@@ -117,7 +117,7 @@ def test_failed_transfer_and_retry(board: Board, capsys: pytest.CaptureFixture[s
 
 @pytest.mark.parametrize(
     ("mode", "command"),
-    [("--list", "ls"), ("--clean", "ls"), ("--clean", "rm"), ("--clean", "mkdir"), ("--clean", "soft-reset")],
+    [("--list", "ls"), ("--clean", "ls"), ("--clean", "rm"), ("--clean", "mkdir"), ("--clean", "reset")],
 )
 def test_board_failure_is_not_success(
     board: Board, mode: str, command: str, capsys: pytest.CaptureFixture[str]

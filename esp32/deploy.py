@@ -131,7 +131,7 @@ def deploy_files(port: str, files: list[str], clean: bool) -> list[str]:
 
 
 def main() -> int:
-    """Report success only after the complete transfer and final soft reset."""
+    """Report success only after the transfer and reset command succeed."""
     args = parse_arguments(sys.argv[1:])
     logging.basicConfig(level=logging.WARNING - 10 * min(args.verbose, 2))
     port = args.port or args.positional_port or "auto"
@@ -145,7 +145,8 @@ def main() -> int:
             FAILED_FILES.write_text("\n".join(failed), encoding="utf-8")
             print(f"Retry with: python deploy.py --port {port} --retry")
             return 1
-        mpremote(port, "soft-reset", timeout=5, retries=1)
+        # A soft reset from mpremote's raw REPL skips main.py.
+        mpremote(port, "reset", timeout=5, retries=1)
         FAILED_FILES.unlink(missing_ok=True)
     except (OSError, RuntimeError, ValueError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
