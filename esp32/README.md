@@ -52,7 +52,7 @@ Important: Read the [Setup Guide](docs/setup.md) carefully, especially the bootl
 1. Hardware Setup: Connect ESP32-S3 board and optional relays
 2. Software Setup: Follow [docs/setup.md](docs/setup.md) for MicroPython installation
 3. Configuration: Copy and edit configuration files
-4. Deployment: Use included deploy script to upload code
+4. [Deploy the controller](docs/reference/deployment.md)
 5. Testing: Verify display, LED, and sensor connectivity
 
 ## Project Structure

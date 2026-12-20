@@ -242,22 +242,15 @@ Check `GOOGLE_FORMS_ENABLED` and `GOOGLE_FORMS_URL` in `secrets.py` before upgra
 
 ## Step 9: Deploy Project Code
 
-From the `esp32` directory, run `python deploy.py` with the intended board connected. The manifest includes both `air_quality.py` and `sensors.py`. For manual file transfer see the [Development Guidelines](development.md).
+Follow the [deployment guide](reference/deployment.md) to transfer the manifest and start the controller.
 
 ### Verify the readings
 
 Check the console or Home Assistant Outdoor Source and Last AQI Update. The [Home Assistant refresh button](home_assistant.md#force-an-aqi-refresh) rechecks the primary immediately. A successful local read should show `AirGradient local`. The automated host tests simulate outages without disconnecting the live monitor.
 
-## Step 10: Run Project
+## Step 10: Check startup
 
-### Start Main Application
-```bash
-# Run main application
-mpremote run main.py
-
-# Or start with REPL access
-mpremote exec "exec(open('main.py').read())"
-```
+The deployment script requests a normal reset after a complete transfer. Check the display for the startup sequence.
 
 ### Expected Behavior
 1. WiFi connection established
