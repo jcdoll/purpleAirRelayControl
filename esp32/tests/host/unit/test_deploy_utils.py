@@ -83,6 +83,16 @@ def test_preflight_before_clean(board: Board, manifest: str | None) -> None:
     assert not board.contacted
 
 
+@pytest.mark.parametrize("pending", [None, ""])
+def test_retry_requires_pending_files(board: Board, pending: str | None) -> None:
+    """Missing and empty retry lists cannot count as successful transfers."""
+    sys.argv.append("--retry")
+    if pending is not None:
+        Path(".failed_files.txt").write_text(pending)
+    assert deploy.main() != 0
+    assert not board.contacted
+
+
 def test_failed_transfer_and_retry(board: Board, capsys: pytest.CaptureFixture[str]) -> None:
     """An absent retry source stays pending until it is actually copied."""
     board.fail = ("cp", "lib/driver.py")

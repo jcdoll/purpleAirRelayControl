@@ -126,7 +126,7 @@ def deploy_files(port: str, files: list[str], clean: bool) -> list[str]:
         except (OSError, RuntimeError) as exc:
             print(f"Failed to deploy {source}: {exc}")
             failed.append(source)
-    print(f"Copied {len(files) - len(failed)}/{len(files)} files")
+    print(f"{len(files) - len(failed)}/{len(files)} files copied or already up to date")
     return failed
 
 
@@ -138,9 +138,6 @@ def main() -> int:
     try:
         if args.list_files:
             print(mpremote(port, "ls"))
-            return 0
-        if args.retry and not FAILED_FILES.exists():
-            print("No failed files to retry.")
             return 0
         files = deployment_files(args)
         failed = deploy_files(port, files, args.clean)
