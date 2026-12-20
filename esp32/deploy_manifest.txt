@@ -10,7 +10,8 @@ main.py
 config.py
 secrets.py
 wifi_manager.py
-purple_air.py
+air_quality.py
+sensors.py
 ventilation.py
 mqtt_client.py
 settings.py
@@ -23,4 +24,4 @@ utils/__init__.py
 utils/error_handling.py
 utils/aqi_colors.py
 utils/connection_retry.py
-utils/status_display.py 
+utils/status_display.py

@@ -207,7 +207,8 @@ esp32/
 ├── config.py            # Configuration and pin definitions
 ├── display_manager.py   # TFT display with frame buffer
 ├── led_manager.py       # NeoPixel LED status control
-├── purple_air.py        # PurpleAir API client
++-- air_quality.py       # Source priority and polling schedules
++-- sensors.py           # AirGradient and PurpleAir HTTP readers
 ├── ventilation.py       # Relay control logic
 ├── wifi_manager.py      # WiFi connection management
 ├── google_logger.py     # Data logging to Google Sheets

@@ -6,17 +6,14 @@ import gc
 import time
 
 import config
-
-# Hardware tests require MicroPython modules that are not present on the host.
-# We use '# type: ignore' to suppress the resulting linting errors.
-from machine import SPI, Pin  # type: ignore
+from machine import SPI, Pin
 
 from utils.aqi_colors import get_aqi_color_rgb
 from utils.error_handling import handle_hardware_error, print_exception
 
 # Import display driver and font
 try:
-    import st7789py as st7789  # type: ignore
+    import st7789py as st7789
 
     DISPLAY_AVAILABLE = True
 except ImportError:
@@ -24,7 +21,7 @@ except ImportError:
     DISPLAY_AVAILABLE = False
 
 try:
-    import lib.vga1_8x8 as font8x8  # type: ignore
+    import lib.vga1_8x8 as font8x8
 
     FONT_AVAILABLE = True
 except ImportError:
@@ -32,7 +29,7 @@ except ImportError:
     FONT_AVAILABLE = False
 
 
-# Local helper: convert AQI→ST7789 RGB565 using generic RGB mapping
+# Local helper: convert AQI to ST7789 RGB565 using generic RGB mapping
 def get_aqi_color_st7789(aqi_value):
     """Return RGB565 color for a given AQI value using st7789.color565."""
     try:
@@ -118,7 +115,7 @@ class DisplayManager:
 
                 # Only create buffer if we have enough memory
                 gc.collect()
-                if gc.mem_free() > buffer_size + 50000:  # Leave 50KB safety margin  # type: ignore
+                if gc.mem_free() > buffer_size + 50000:  # Leave 50KB safety margin
                     self.frame_buffer = bytearray(buffer_size)
                     print(f"Display Manager: Frame buffer created ({buffer_size} bytes)")
                 else:
@@ -155,7 +152,7 @@ class DisplayManager:
 
         try:
             gc.collect()
-            free_mem = gc.mem_free()  # type: ignore
+            free_mem = gc.mem_free()
             if free_mem < 20000:  # Less than 20KB free
                 print(f"WARNING: Low memory: {free_mem/1024:.1f}KB free")
         except Exception:
@@ -255,9 +252,9 @@ class DisplayManager:
 
             # Mode indicator (left side)
             if status['mode'] == 'PURPLEAIR':
-                mode_text = "M:PA"
+                mode_text = "AUTO"
             elif status['mode'] == 'ON':
-                mode_text = "M:ON"  
+                mode_text = "M:ON"
             else:
                 mode_text = "M:OFF"
             mode_color = st7789.WHITE
@@ -369,23 +366,23 @@ class DisplayManager:
             outdoor_text = str(int(outdoor_aqi)) if outdoor_aqi >= 0 else "---"
             indoor_text = str(int(indoor_aqi)) if indoor_aqi >= 0 else "---"
 
-            outdoor_color = get_aqi_color_st7789(outdoor_aqi) if outdoor_aqi >= 0 else st7789.GRAY
-            indoor_color = get_aqi_color_st7789(indoor_aqi) if indoor_aqi >= 0 else st7789.GRAY
+            outdoor_color = get_aqi_color_st7789(outdoor_aqi) if outdoor_aqi >= 0 else st7789.color565(128, 128, 128)
+            indoor_color = get_aqi_color_st7789(indoor_aqi) if indoor_aqi >= 0 else st7789.color565(128, 128, 128)
 
             self.display.text(font8x8, outdoor_text, 20, 40, outdoor_color)
             self.display.text(font8x8, indoor_text, 120, 40, indoor_color)
 
             # Status (fallback direct mode)
             if status['mode'] == 'PURPLEAIR':
-                mode_text = "M:PA"
+                mode_text = "AUTO"
             elif status['mode'] == 'ON':
                 mode_text = "M:ON"
             else:
                 mode_text = "M:OFF"
-            
+
             vent_text = "V:ON" if status['enabled'] else "V:OFF"
             vent_color = st7789.GREEN if status['enabled'] else st7789.RED
-            
+
             log_text = "L:ON" if config.GOOGLE_FORMS_ENABLED else "L:OFF"
             log_color = st7789.CYAN if config.GOOGLE_FORMS_ENABLED else st7789.color565(128, 128, 128)
 
