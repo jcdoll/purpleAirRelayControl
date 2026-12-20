@@ -1,6 +1,6 @@
 # Air Quality Dashboard
 
-This React dashboard visualizes air quality data from the PurpleAir sensor connected via Arduino.
+This React dashboard reads air quality data from Google Sheets. The [ESP32-S3 MicroPython controller](../esp32/README.md) can log AirGradient and PurpleAir readings to the sheet.
 
 ## Requirements
 

@@ -104,6 +104,6 @@ Before involving the relay, verify with a wire jumper: shorting the two terminal
 
 If your unit has its own 24 VAC transformer, tap that for the sCharge instead of the main HVAC transformer. The sCharge accepts 16-28 VAC (or 6-40 VDC).
 
-If your unit requires switching 24 VAC **to a load** (running a fan or damper directly) rather than closing a logic input, the relay is rated for it (10 A 250 VAC) -- the relay then sits in series with the load. See `case/README.md` for ERV and damper examples from the original Arduino-based design.
+If your unit requires switching 24 VAC **to a load** (running a fan or damper directly) rather than closing a logic input, the relay is rated for it (10 A 250 VAC) -- the relay then sits in series with the load. See the [ERV and damper examples](../../case/README.md#hvac-wiring).
 
 When you wire up a new controller, add a section here.

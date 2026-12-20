@@ -4,17 +4,6 @@
 
 This guide covers setting up the ESP32-S3 Reverse TFT Feather with MicroPython for the PurpleAir Relay Control project.
 
-## Why MicroPython?
-
-After evaluating Arduino IDE, CircuitPython, and MicroPython, MicroPython is the chosen platform because:
-
-1. Learning Opportunity: Excellent way to learn MicroPython with a real-world project
-2. Rapid Development: No compile step, REPL debugging, faster iteration
-3. Code Readability: Python syntax is clear and maintainable
-4. Excellent Hardware Support: All required components are well-supported
-5. Rich Ecosystem: Mature libraries for display, touch, networking, and sensors
-6. Easy Debugging: Interactive REPL makes troubleshooting straightforward
-
 ## Prerequisites
 
 ### Hardware Required
