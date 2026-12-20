@@ -23,5 +23,4 @@ google_logger.py
 utils/__init__.py
 utils/error_handling.py
 utils/aqi_colors.py
-utils/connection_retry.py
 utils/status_display.py
