@@ -4,6 +4,9 @@
 # Claude Code local settings
 .claude/
 
+# Local credentials
+*_secrets.h
+
 # React dashboard
 dashboard/node_modules/
 dashboard/build/
