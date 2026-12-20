@@ -56,7 +56,6 @@ RELAY_MIN_AUTO_SWITCH_INTERVAL = 120  # 2 minutes between automatic state change
 # A3=15, A4=14, A5=GPIO8. If you bridge a different solder jumper on the
 # wing, change RELAY_PIN to match.
 RELAY_PIN = 18
-SWITCH_PIN = 9
 BUTTON_D0 = 0  # BOOT button (pulled HIGH, active LOW)
 BUTTON_D1 = 1  # Pulled LOW, active HIGH
 BUTTON_D2 = 2  # Pulled LOW, active HIGH
