@@ -26,14 +26,8 @@ jobs:
       uses: actions/setup-python@v4
       with:
         python-version: '3.11'
-    
-    - name: Cache pip dependencies
-      uses: actions/cache@v3
-      with:
-        path: ~/.cache/pip
-        key: ${{ runner.os }}-pip-${{ hashFiles('scripts/filter_efficiency_analysis/requirements.txt') }}
-        restore-keys: |
-          ${{ runner.os }}-pip-
+        cache: pip
+        cache-dependency-path: scripts/filter_efficiency_analysis/requirements.txt
     
     - name: Install dependencies
       run: |
@@ -117,10 +111,11 @@ jobs:
         # Test with synthetic data (would need to modify to use test data instead of Google Sheets)
         # For now, just test that the script loads without errors
         python -c "
+        from unittest.mock import Mock
         from analyze_filter_performance import FilterEfficiencyAnalyzer, load_config, validate_config
         config = load_config('config.yaml')
         validate_config(config)
-        analyzer = FilterEfficiencyAnalyzer(config, dry_run=True)
+        analyzer = FilterEfficiencyAnalyzer(config, dry_run=True, sheets_client=Mock())
         print('Main analyzer can be initialized successfully')
         "
     
@@ -136,13 +131,14 @@ jobs:
         validate_config(config)
         print('Test configuration passes validation')
         
-        # Test invalid config (missing required section)
+        # Change only the required section being tested.
+        del config['google_sheets']
         try:
-            invalid_config = {'incomplete': 'config'}
-            validate_config(invalid_config)
-            assert False, 'Should have failed validation'
-        except (KeyError, ValueError, AssertionError):
+            validate_config(config)
+        except (KeyError, ValueError):
             print('Invalid configuration correctly rejected')
+        else:
+            raise SystemExit('Configuration without google_sheets was accepted')
         "
 
   # Job to test documentation and code quality
