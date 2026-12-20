@@ -1,44 +1,8 @@
 #!/usr/bin/env python3
-"""
-Deploy files to ESP32 running MicroPython
-Modern deployment script following 2024/2025 best practices
+"""Deploy ESP32 MicroPython files from the esp32 directory using mpremote."""
 
-MODERN DEPLOYMENT BEST PRACTICES:
-
-1. SIMPLIFIED APPROACH:
-   - Use individual file operations instead of filesystem formatting
-   - Let MicroPython handle filesystem management automatically
-   - Avoid complex filesystem manipulation that causes timeouts
-
-2. RELIABLE CONNECTION:
-   - Use `mpremote connect auto` for auto-detection
-   - Minimal delays between operations (not excessive 2-second waits)
-   - Proper error handling without overcomplicating retry logic
-
-3. INCREMENTAL DEPLOYMENT:
-   - Only remove/deploy files that actually exist
-   - Skip missing files gracefully
-   - Allow partial deployments to continue
-
-4. MODERN FILE MANAGEMENT:
-   - Use mpremote's built-in file operations
-   - Leverage auto soft-reset functionality
-   - Simple and clean error reporting
-
-Usage:
-  python deploy.py              # Deploy files listed in deploy_manifest.txt
-  python deploy.py --clean      # Remove all files first, then deploy
-  python deploy.py --retry      # Retry failed files only
-  python deploy.py --list       # List files on board
-  python deploy.py --port COM3  # Use specific port
-  python deploy.py --files extra.py other.py   # Deploy additional files
-  python deploy.py --manifest custom_manifest.txt  # Use alternate manifest
-"""
-
-# __future__ import comes immediately after the module docstring per PEP 236.
 from __future__ import annotations
 
-# Standard-library imports
 import argparse
 import logging
 import subprocess
@@ -46,373 +10,150 @@ import sys
 import time
 from pathlib import Path
 
-# ---------------------------------------------------------------------------
-# Manifest & configuration helpers
-# ---------------------------------------------------------------------------
-
-# Default manifest lives next to this script
 DEFAULT_MANIFEST_PATH = Path(__file__).with_name("deploy_manifest.txt")
-
-# Some files are allowed to be missing locally (e.g. private credentials)
+FAILED_FILES = Path(".failed_files.txt")
 OPTIONAL_LOCAL_FILES = {"secrets.py"}
 
 
 def load_manifest(path: Path) -> list[str]:
-    """Return list of file paths from *path*.
-
-    Rules:
-      • Lines starting with '#': ignored.
-      • Inline comments (everything after first '#') are stripped.
-      • Surrounding whitespace is trimmed.
-    """
-    if not path.exists():
-        logging.warning("Manifest %s does not exist. Using empty file list.", path)
-        return []
-
-    lines: list[str] = []
-    for raw in path.read_text().splitlines():
-        # Remove inline comments first
-        stripped = raw.split("#", 1)[0].strip()
-        if not stripped:
-            continue
-        lines.append(stripped)
-    return lines
-
-
-# Load manifest immediately so legacy code that still references FILES keeps working
-FILES = load_manifest(DEFAULT_MANIFEST_PATH)
+    """Read paths in order, ignoring comments and empty lines."""
+    files = []
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        name = raw.partition("#")[0].strip()
+        if name:
+            files.append(name)
+    if not files:
+        raise ValueError(f"No deployment files in {path}")
+    return files
 
 
 def get_required_directories(file_paths: list[str]) -> set[str]:
-    """Return unique top-level directories needed on the board."""
-    dirs: set[str] = set()
-    for f in file_paths:
-        if "/" in f:
-            dirs.add(f.split("/", 1)[0])
-    return dirs
+    """Find the top-level directories used by the board."""
+    return {name.split("/", 1)[0] for name in file_paths if "/" in name}
 
 
-# ---------------------------------------------------------------------------
-# CLI argument parsing
-# ---------------------------------------------------------------------------
-
-
-def parse_arguments(argv: list[str]):
-    parser = argparse.ArgumentParser(
-        description="ESP32 MicroPython Deployment Tool",
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
-    )
-
-    parser.add_argument(
-        "positional_port",
-        nargs="?",
-        help="Serial/USB port of the board (legacy positional)",
-    )
-    parser.add_argument("--port", help="Serial/USB port of the board", default="auto")
-
-    parser.add_argument(
-        "--clean",
-        action="store_true",
-        help="Remove all Python files from board before deployment",
-    )
-    parser.add_argument("--retry", action="store_true", help="Retry only files that failed in last run")
-    parser.add_argument(
-        "--list",
-        dest="list_files",
-        action="store_true",
-        help="List files on the board and exit",
-    )
-
-    parser.add_argument(
-        "--manifest",
-        default=str(DEFAULT_MANIFEST_PATH),
-        help="Path to deployment manifest",
-    )
-    parser.add_argument(
-        "--files",
-        nargs="+",
-        default=[],
-        help="Extra file paths to deploy in addition to the manifest",
-    )
-
-    parser.add_argument(
-        "-v",
-        "--verbose",
-        action="count",
-        default=0,
-        help="Increase verbosity (-v, -vv)",
-    )
-
+def parse_arguments(argv: list[str]) -> argparse.Namespace:
+    """Read the deployment mode, input files and serial port."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("positional_port", nargs="?", help="Serial port")
+    parser.add_argument("--port", help="Serial port (default: auto)")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--clean", action="store_true", help="Remove project Python files before replacing them")
+    mode.add_argument("--retry", action="store_true", help="Retry failed files from the previous deployment")
+    mode.add_argument("--list", dest="list_files", action="store_true", help="List files on the board")
+    parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST_PATH, help="Deployment manifest")
+    parser.add_argument("--files", nargs="+", default=[], help="Additional files to deploy")
+    parser.add_argument("-v", "--verbose", action="count", default=0)
     return parser.parse_args(argv)
 
 
-def run_mpremote_cmd(cmd_parts, timeout=10, retries=2):
-    """Run an mpremote command with proper error handling"""
+def mpremote(port: str, *args: str, timeout: int = 10, retries: int = 2) -> str:
+    """Retry transient serial errors and surface unsuccessful commands to the caller."""
+    command = ["mpremote", "connect", port, *args]
     for attempt in range(retries + 1):
+        if attempt:
+            print(f"Retry {attempt}/{retries}...")
+            time.sleep(0.5)
+        logging.info("Running %s", command)
         try:
-            if attempt > 0:
-                print(f"  Retry {attempt}/{retries}...")
-                time.sleep(0.5)  # Brief pause between retries
-
-            result = subprocess.run(cmd_parts, capture_output=True, text=True, timeout=timeout)
-
-            if result.returncode == 0:
-                return True, result
-            else:
-                # Check for common recoverable errors
-                stderr_text = str(result.stderr) if hasattr(result, 'stderr') and result.stderr else ""
-                if "could not enter raw repl" in stderr_text or "timeout" in stderr_text.lower():
-                    if attempt < retries:
-                        continue
-                return False, result
-
-        except subprocess.TimeoutExpired as e:
-            if attempt < retries:
-                print("  Timeout, retrying...")
-                continue
-            return False, e
-        except Exception as e:
-            return False, e
-
-    return False, None
-
-
-def clean_board(port):
-    """Remove all Python files from the board (optional clean start)"""
-    print("\nCleaning board (removing Python files)...")
-
-    # Get list of files
-    success, result = run_mpremote_cmd(["mpremote", "connect", port, "ls"], timeout=5)
-    if not success:
-        print("  Warning: Could not list files, continuing anyway")
-        return True
-
-    # Parse file list and remove .py files and directories we know about
-    files_to_remove = []
-    try:
-        if success and result and hasattr(result, 'stdout') and result.stdout:
-            stdout_content = str(result.stdout)
-            lines = stdout_content.strip().split('\n')
-
-            for line in lines:
-                line_str = line.strip()
-                if line_str.endswith('.py') or line_str in ['lib/', 'lib']:
-                    files_to_remove.append(line_str.rstrip('/'))
-    except Exception:
-        # If parsing fails, just continue
-        pass
-
-    # Remove files
-    removed_count = 0
-    for file_path in files_to_remove:
-        print(f"  Removing {file_path}...")
-        if file_path == 'lib':
-            # Remove lib directory
-            success, _ = run_mpremote_cmd(["mpremote", "connect", port, "rmdir", "lib"], timeout=5, retries=1)
-        else:
-            # Remove file
-            success, _ = run_mpremote_cmd(["mpremote", "connect", port, "rm", file_path], timeout=5, retries=1)
-
-        if success:
-            removed_count += 1
-        # Continue even if some files fail to remove
-
-    print(f"  Removed {removed_count} files/directories")
-    return True
-
-
-def deploy_files(port, files_to_deploy=None):
-    """Deploy files to the board"""
-    if files_to_deploy is None:
-        files_to_deploy = [f for f in FILES if Path(f).exists()]
-
-    if not files_to_deploy:
-        print("No files to deploy!")
-        return True, []
-
-    print(f"\nDeploying {len(files_to_deploy)} files to {port}...")
-
-    # Ensure required directories exist once per deployment
-    for directory in sorted(get_required_directories(files_to_deploy)):
-        print(f"  Ensuring directory '{directory}' exists on board…")
-        run_mpremote_cmd(["mpremote", "connect", port, "mkdir", directory], timeout=5, retries=1)
-
-    failed_files = []
-    deployed_count = 0
-
-    for i, file_path in enumerate(files_to_deploy, 1):
-        if not Path(file_path).exists():
-            print(f"  [{i}/{len(files_to_deploy)}] {file_path} - NOT FOUND, skipping")
+            result = subprocess.run(command, capture_output=True, text=True, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            error = f"timeout after {timeout}s"
             continue
+        if result.returncode == 0:
+            return result.stdout
+        error = result.stderr.strip() or result.stdout.strip() or f"exit {result.returncode}"
+        if "could not enter raw repl" not in error.lower() and "timeout" not in error.lower():
+            break
+    raise RuntimeError(f"mpremote {args[0]} failed: {error}")
 
-        print(f"  [{i}/{len(files_to_deploy)}] {file_path} ", end='', flush=True)
 
-        # Determine target path
-        if file_path.startswith('lib/'):
-            target = f":{file_path}"  # Keep lib/ structure
-        elif file_path.startswith('utils/'):
-            target = f":{file_path}"  # Keep utils/ structure
-        else:
-            target = f":{Path(file_path).name}"  # Root directory
+def list_entries(port: str, directory: str = "") -> set[str]:
+    """Read the filename after the byte count in mpremote ls output."""
+    listing = mpremote(port, "ls", directory) if directory else mpremote(port, "ls")
+    names = set()
+    for line in listing.splitlines():
+        if not line.strip() or line.startswith("ls :"):
+            continue
+        fields = line.split(maxsplit=1)
+        if len(fields) != 2 or not fields[0].isdigit():
+            raise ValueError(f"Unexpected mpremote listing: {line}")
+        names.add(fields[1])
+    return names
 
-        # Copy file with adaptive timeout based on file size
+
+def deployment_files(args: argparse.Namespace) -> list[str]:
+    """Check every requested local file before contacting the board."""
+    if args.retry:
+        files = load_manifest(FAILED_FILES)
+    else:
+        files = [
+            path for path in load_manifest(args.manifest) if path not in OPTIONAL_LOCAL_FILES or Path(path).is_file()
+        ] + args.files
+    if not files:
+        raise ValueError("No local files to deploy")
+    missing = [name for name in files if not Path(name).is_file()]
+    if missing:
+        raise ValueError(f"Missing files: {', '.join(missing)}")
+    return list(dict.fromkeys(files))
+
+
+def target_path(source: str) -> str:
+    """Keep firmware package paths and install standalone files at the root."""
+    return source if source.startswith(("lib/", "utils/")) else Path(source).name
+
+
+def deploy_files(port: str, files: list[str], clean: bool) -> list[str]:
+    """Prepare directories and copy files, tracking incomplete transfers for retry."""
+    targets = [target_path(source) for source in files]
+    entries = list_entries(port)
+    for directory in sorted(get_required_directories(targets)):
+        if directory + "/" not in entries:
+            mpremote(port, "mkdir", directory, timeout=5, retries=1)
+        elif clean:
+            entries.update(f"{directory}/{name}" for name in list_entries(port, directory))
+
+    failed = []
+    for source, target in zip(files, targets):
+        print(f"Deploying {source} to :{target}")
         try:
-            file_size_kb = Path(file_path).stat().st_size / 1024
-            # Adaptive timeout: 15s base + 2s per KB for files over 10KB
-            if file_size_kb > 10:
-                timeout = 15 + int((file_size_kb - 10) * 2)
-                timeout = min(timeout, 120)  # Cap at 2 minutes
-            else:
-                timeout = 15
-        except Exception:
-            timeout = 15  # Fallback if file size check fails
-
-        cmd = ["mpremote", "connect", port, "cp", file_path, target]
-        success, result = run_mpremote_cmd(cmd, timeout=timeout, retries=2)
-
-        if success:
-            print("✓")
-            deployed_count += 1
-        else:
-            print("✗")
-            failed_files.append(file_path)
-            try:
-                if result and hasattr(result, 'stderr') and result.stderr:
-                    stderr_content = str(result.stderr)
-                    print(f"    Error: {stderr_content.strip()}")
-            except Exception:
-                pass
-
-    print(f"\nDeployment complete: {deployed_count}/{len(files_to_deploy)} files deployed")
-
-    if failed_files:
-        print(f"Failed files: {', '.join(failed_files)}")
-        return False, failed_files
-    else:
-        return True, []
+            # Never clean credentials, settings, or unrelated files on the board.
+            if clean and target in entries and target.endswith(".py") and target not in OPTIONAL_LOCAL_FILES:
+                mpremote(port, "rm", target, timeout=5, retries=1)
+            size_kb = Path(source).stat().st_size / 1024
+            timeout = min(120, 15 + int(2 * (size_kb - 10))) if size_kb > 10 else 15
+            mpremote(port, "cp", source, f":{target}", timeout=timeout)
+        except (OSError, RuntimeError) as exc:
+            print(f"Failed to deploy {source}: {exc}")
+            failed.append(source)
+    print(f"{len(files) - len(failed)}/{len(files)} files copied or already up to date")
+    return failed
 
 
-def soft_reset_board(port):
-    """Perform a soft reset of the board"""
-    print("\nPerforming soft reset...")
-    success, _ = run_mpremote_cmd(["mpremote", "connect", port, "soft-reset"], timeout=5, retries=1)
-    if success:
-        print("  Board reset successfully")
-    else:
-        print("  Warning: Reset may have failed, but this is often normal")
-
-
-def main():
-    """Main deployment function"""
-    # -------------------------------------------------------------------
-    # Argument parsing
-    # -------------------------------------------------------------------
+def main() -> int:
+    """Report success only after the transfer and reset command succeed."""
     args = parse_arguments(sys.argv[1:])
-
-    # Configure logging level
-    log_level = logging.WARNING - (10 * min(args.verbose, 2))  # WARNING→INFO→DEBUG
-    logging.basicConfig(level=log_level, format="[%(levelname)s] %(message)s")
-
-    # Determine selected port (flag overrides positional for clarity)
-    port = args.port if args.port != "auto" or not args.positional_port else args.positional_port
-
-    clean_first = args.clean
-    retry_mode = args.retry
-    list_files = args.list_files
-    manifest_path = Path(args.manifest)
-
-    print("ESP32 MicroPython Deployment Tool")
-    print(f"Port: {port}")
-
-    # Handle retry mode
-    if retry_mode:
-        failed_files_path = Path(".failed_files.txt")
-        if failed_files_path.exists():
-            print("Retrying failed files from previous deployment...")
-            with open(failed_files_path, "r") as f:
-                files_to_deploy = [line.strip() for line in f.readlines() if line.strip()]
-        else:
-            print("No failed files found to retry.")
+    logging.basicConfig(level=logging.WARNING - 10 * min(args.verbose, 2))
+    port = args.port or args.positional_port or "auto"
+    try:
+        if args.list_files:
+            print(mpremote(port, "ls"))
             return 0
-    else:
-        # Build list from manifest + extra files, maintaining order & uniqueness
-        manifest_files = load_manifest(manifest_path)
-        all_files_initial = manifest_files + args.files
-
-        seen = set()
-        files_to_deploy = []
-        for f in all_files_initial:
-            if f not in seen:
-                files_to_deploy.append(f)
-                seen.add(f)
-
-    # List files mode
-    if list_files:
-        print("\nFiles on board:")
-        success, result = run_mpremote_cmd(["mpremote", "connect", port, "ls"], timeout=10)
-        try:
-            if success and result and hasattr(result, 'stdout') and result.stdout:
-                stdout_content = str(result.stdout)
-                for line in stdout_content.strip().split('\n'):
-                    print(f"  {line}")
-            else:
-                print("  Could not list files")
-        except Exception:
-            print("  Could not list files")
-        return 0
-
-    # Check if we have required files
-    if not retry_mode:
-        missing = [f for f in files_to_deploy if not Path(f).exists() and Path(f).name not in OPTIONAL_LOCAL_FILES]
-        if missing:
-            print(f"\nMissing files: {', '.join(missing)}")
-            print("Make sure all project files are in the current directory.")
+        files = deployment_files(args)
+        failed = deploy_files(port, files, args.clean)
+        if failed:
+            FAILED_FILES.write_text("\n".join(failed), encoding="utf-8")
+            print(f"Retry with: python deploy.py --port {port} --retry")
             return 1
-
-    # Test connection
-    print(f"\nTesting connection to {port}...")
-    success, result = run_mpremote_cmd(["mpremote", "connect", port, "exec", "print('Connection OK')"], timeout=5)
-    if not success:
-        print("  Failed to connect to board!")
-        print("  Make sure the board is connected and the port is correct.")
-        try:
-            if result and hasattr(result, 'stderr') and result.stderr:
-                stderr_content = str(result.stderr)
-                print(f"  Error: {stderr_content}")
-        except Exception:
-            pass
+        # A soft reset from mpremote's raw REPL skips main.py.
+        mpremote(port, "reset", timeout=5, retries=1)
+        FAILED_FILES.unlink(missing_ok=True)
+    except (OSError, RuntimeError, ValueError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
         return 1
-    print("  Connection successful")
-
-    # Clean board if requested
-    if clean_first and not retry_mode:
-        clean_board(port)
-
-    # Deploy files
-    success, failed_files = deploy_files(port, files_to_deploy)
-
-    # Handle failed files
-    failed_files_path = Path(".failed_files.txt")
-    if failed_files:
-        with open(failed_files_path, "w") as f:
-            f.write("\n".join(failed_files))
-        print(f"\nTo retry failed files: python {sys.argv[0]} --retry")
-    else:
-        # Clean up failed files list if all succeeded
-        if failed_files_path.exists():
-            failed_files_path.unlink()
-
-    # Reset board
-    if success or (failed_files and len(failed_files) < len(FILES)):
-        soft_reset_board(port)
-
-    if success:
-        print("\n✓ Deployment successful!")
-        print(f"To monitor output: mpremote connect {port} repl")
-        return 0
-    else:
-        print("\n✗ Deployment failed")
-        return 1
+    print("Deployment successful!")
+    print(f"To monitor output: mpremote connect {port} repl")
+    return 0
 
 
 if __name__ == "__main__":
